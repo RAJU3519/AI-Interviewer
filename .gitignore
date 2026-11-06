@@ -1,0 +1,32 @@
+
+# Python virtual environment
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Uploaded resumes and extracted documents
+backend/data/documents/*
+!backend/data/documents/.gitkeep
+
+# Local FAISS vector database
+backend/data/vector_store/*
+!backend/data/vector_store/.gitkeep
+
+# React dependencies and build files
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+
+# Logs and OS files
+*.log
+.DS_Store
+Thumbs.db
