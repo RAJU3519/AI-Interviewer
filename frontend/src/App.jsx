@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import "./App.css";
 
-const API = "/api";
+const API = (import.meta.env.VITE_API_BASE_URL || "/api").replace(/\/$/, "");
 const STORAGE_KEY = "interviewiq_session_v1";
 
 function loadSavedSession() {
@@ -885,7 +885,7 @@ function App() {
         </div>
 
         <footer className="page-footer">
-          InterviewIQ <span>·</span> A locally powered AI interview preparation MVP
+          InterviewIQ <span>·</span> A cloud-powered AI interview preparation MVP
         </footer>
       </main>
     </div>
