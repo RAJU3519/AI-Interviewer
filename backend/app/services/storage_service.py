@@ -18,9 +18,14 @@ class StorageServiceError(RuntimeError):
 
 
 def storage_is_configured() -> bool:
+    """Return True when Supabase Storage has a URL and either key format."""
+    has_secret_key = bool(
+        os.getenv("SUPABASE_SECRET_KEY")
+        or os.getenv("SUPABASE_SERVICE_ROLE_KEY")
+    )
     return bool(
         os.getenv("SUPABASE_URL")
-        and os.getenv("SUPABASE_SERVICE_ROLE_KEY")
+        and has_secret_key
         and os.getenv("SUPABASE_BUCKET", "interviewiq-documents")
     )
 
