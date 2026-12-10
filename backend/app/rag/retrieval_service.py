@@ -140,7 +140,7 @@ async def retrieve_relevant_chunks(
     if store.size == 0:
         return []
 
-    embeddings = await generate_embeddings([query.strip()])
+    embeddings = await generate_embeddings([query.strip()], task_type="RETRIEVAL_QUERY")
 
     query_embedding = embeddings[0]
 
