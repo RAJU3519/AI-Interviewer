@@ -6,6 +6,11 @@ from fastapi import APIRouter, File, HTTPException, UploadFile
 
 from app.services.document_service import extract_document_text
 from app.rag.indexing_service import index_document
+from app.services.storage_service import (
+    data_directory,
+    storage_is_configured,
+    upload_object,
+)
 
 
 router = APIRouter(
@@ -15,11 +20,7 @@ router = APIRouter(
 
 MAX_FILE_SIZE = 10 * 1024 * 1024  # 10 MB
 
-STORAGE_DIR = (
-    Path(__file__).resolve().parents[2]
-    / "data"
-    / "documents"
-)
+STORAGE_DIR = data_directory() / "documents"
 
 
 @router.post("/extract")
@@ -57,17 +58,20 @@ async def upload_document(file: UploadFile = File(...)):
 
     document_id = str(uuid4())
 
-    STORAGE_DIR.mkdir(
-        parents=True,
-        exist_ok=True
-    )
+    text_bytes = extracted_text.encode("utf-8")
 
-    text_file = STORAGE_DIR / f"{document_id}.txt"
-
-    text_file.write_text(
-        extracted_text,
-        encoding="utf-8"
-    )
+    if storage_is_configured():
+        await upload_object(
+            f"documents/{document_id}.txt",
+            text_bytes,
+            content_type="text/plain; charset=utf-8",
+        )
+    else:
+        # Local development fallback. Vercel production must configure
+        # Supabase Storage because serverless filesystems are temporary.
+        STORAGE_DIR.mkdir(parents=True, exist_ok=True)
+        text_file = STORAGE_DIR / f"{document_id}.txt"
+        text_file.write_bytes(text_bytes)
 
     return {
         "message": "Document uploaded and processed successfully.",
