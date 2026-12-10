@@ -4,9 +4,10 @@ import math
 
 import httpx
 
+from app.services.llm_service import call_gemini_chat, GEMINI_MODEL
 
-OLLAMA_CHAT_URL = "http://localhost:11434/api/chat"
-MODEL_NAME = "qwen2.5:3b"
+
+MODEL_NAME = GEMINI_MODEL
 
 
 async def evaluate_answer(
@@ -167,16 +168,7 @@ Return only the required JSON.
     }
 
     try:
-        async with httpx.AsyncClient(timeout=180.0) as client:
-
-            response = await client.post(
-                OLLAMA_CHAT_URL,
-                json=payload
-            )
-
-            response.raise_for_status()
-            data = response.json()
-
+        data = await call_gemini_chat(payload, timeout=180.0)
     except httpx.HTTPError as exc:
         raise RuntimeError(
             f"Answer evaluation failed: {exc}"
