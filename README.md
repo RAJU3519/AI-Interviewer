@@ -20,6 +20,8 @@ InterviewIQ analyzes a candidate's resume, retrieves relevant information with R
 | Frontend | React 19, Vite, JavaScript, CSS |
 | Backend | Python 3.12, FastAPI |
 | Chat model | Gemini 3.5 Flash-Lite |
+| Speech transcription fallback | Gemini 3.5 Flash-Lite audio understanding |
+| Speech generation fallback | Gemini 3.8 Flash-Lite TTS |
 | Embeddings | gemini-embedding-001 (768 dimensions) |
 | Vector store | FAISS |
 | Lexical retrieval | BM25 + reciprocal-rank fusion |
@@ -101,6 +103,18 @@ The Vite server runs at `http://localhost:5173` and proxies `/api` to the local 
 | POST | `/rag/answer` | Answer a question using RAG |
 | POST | `/interviews/generate` | Generate personalized interview questions |
 | POST | `/interviews/evaluate` | Evaluate a candidate answer |
+| POST | `/speech/transcribe` | Transcribe a recorded answer when browser STT is unavailable |
+| POST | `/speech/synthesize` | Generate interview speech audio when browser TTS is unavailable |
+
+## Voice assistance fallback pipeline
+
+1. The browser uses the Web Speech API for live dictation when supported.
+2. If browser speech recognition is missing or unavailable, the user can record an answer with MediaRecorder and upload it to `POST /speech/transcribe`; the backend calls Gemini audio understanding without exposing the Gemini key to the browser.
+3. The browser uses `speechSynthesis` to read questions and evaluation feedback aloud.
+4. If browser speech synthesis is missing or errors, the frontend calls `POST /speech/synthesize`; FastAPI uses Gemini 3.8 Flash-Lite TTS and returns WAV audio.
+5. If both voice paths are unavailable, the original text question, answer box, and feedback remain usable.
+
+Voice input requires microphone permission and HTTPS (Vercel provides HTTPS). Audio recordings are sent to Gemini for transcription and are not stored by this application. Gemini free-tier data-use terms may allow submitted content to be used to improve Google products; do not use confidential resumes or sensitive spoken information in a public demo.
 
 ## Deploy on Vercel
 
