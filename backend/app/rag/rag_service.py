@@ -4,11 +4,12 @@
 import json
 import httpx
 
+from app.services.llm_service import call_gemini_chat, GEMINI_MODEL
+
 from app.rag.retrieval_service import retrieve_relevant_chunks
 
 
-OLLAMA_CHAT_URL = "http://localhost:11434/api/chat"
-MODEL_NAME = "qwen2.5:3b"
+MODEL_NAME = GEMINI_MODEL
 
 
 async def answer_question(
@@ -159,19 +160,10 @@ Return only the required JSON object.
     }
 
     try:
-        async with httpx.AsyncClient(timeout=120.0) as client:
-
-            response = await client.post(
-                OLLAMA_CHAT_URL,
-                json=payload
-            )
-
-            response.raise_for_status()
-            data = response.json()
-
+        data = await call_gemini_chat(payload, timeout=120.0)
     except httpx.HTTPError as exc:
         raise RuntimeError(
-            f"Qwen response generation failed: {exc}"
+            f"Gemini response generation failed: {exc}"
         ) from exc
 
     message = data.get("message")
@@ -185,7 +177,7 @@ Return only the required JSON object.
 
     if not isinstance(raw_answer, str) or not raw_answer.strip():
         raise RuntimeError(
-            f"Qwen returned empty content: {data!r}"
+            f"Gemini returned empty content: {data!r}"
         )
 
     try:
