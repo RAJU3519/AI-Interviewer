@@ -1,8 +1,8 @@
 # InterviewIQ — AI-Powered Interview Preparation Platform
 
-InterviewIQ is an AI-powered interview preparation platform that analyzes a candidate's resume, retrieves relevant information using Retrieval-Augmented Generation (RAG), generates personalized technical interview questions, and evaluates candidate answers using a locally running Large Language Model (LLM).
+InterviewIQ is an AI-powered interview preparation platform that analyzes a candidate's resume, retrieves relevant information using Retrieval-Augmented Generation (RAG), generates personalized technical interview questions, and evaluates candidate answers using cloud-hosted Gemini models.
 
-The project combines **FastAPI, React, FAISS, Ollama, and sentence embeddings** to create a locally powered AI interview experience.
+The project combines **FastAPI, React, FAISS, Gemini LLM and Gemini Embeddings** to create a locally powered AI interview experience.
 
 ## Features
 
@@ -21,9 +21,9 @@ The project combines **FastAPI, React, FAISS, Ollama, and sentence embeddings** 
 |---|---|
 | Frontend | React, Vite, JavaScript, CSS |
 | Backend | Python, FastAPI |
-| LLM | Qwen 2.5 3B |
-| LLM Runtime | Ollama |
-| Embedding Model | all-minilm |
+| LLM | Gemini 2.5 Flash-Lite |
+| LLM Runtime | Google Gemini API |
+| Embedding Model | gemini-embedding-001 (768 dimensions) |
 | Vector Store | FAISS |
 | Document Processing | PyPDF, python-docx |
 | Retrieval | Dense similarity search, lexical matching, heading signals |
@@ -45,14 +45,14 @@ The project combines **FastAPI, React, FAISS, Ollama, and sentence embeddings** 
    Document Service     Interview Service
          |                  |
          v                  v
-   PDF / DOCX          Qwen 2.5 3B
+   PDF / DOCX          Gemini 2.5 Flash-Lite
    Extraction              |
          |                 |
          v                 v
    Text Chunking       Question Generation
          |
          v
-   all-minilm Embeddings
+   Gemini Embeddings (768 dimensions)
          |
          v
       FAISS
@@ -81,7 +81,7 @@ The document retrieval pipeline follows these steps:
 
 1. Extract text from uploaded PDF or DOCX files.
 2. Divide the extracted text into chunks with overlapping context.
-3. Generate embeddings using the all-minilm embedding model through Ollama.
+3. Generate embeddings using the all-minilm embedding model through Google Gemini API.
 4. Normalize the embeddings and store them in a FAISS vector index.
 5. Convert the user's question into an embedding.
 6. Retrieve relevant chunks using semantic similarity combined with lexical and heading-based signals.
@@ -176,8 +176,7 @@ cd AI-Interviewer
 Make sure Ollama is running.
 
 ```bash
-ollama pull qwen2.5:3b
-ollama pull all-minilm
+Create a Gemini API key in Google AI Studio and set it as GEMINI_API_KEY.
 ```
 
 ### 3. Set up the backend
@@ -263,3 +262,32 @@ The browser stores interview-session information in local storage. Local storage
 ## License
 
 No license has been selected yet. Please contact the project owner for permission to reuse or distribute this project.
+
+## Cloud Deployment (Free Demo)
+
+This repository includes a Render Blueprint at `render.yaml` and a Vercel SPA rewrite at `frontend/vercel.json`.
+
+### Backend — Render
+
+1. Create an API key in [Google AI Studio](https://aistudio.google.com/api-keys).
+2. In Render, choose **New → Blueprint** and connect this repository.
+3. Render reads `render.yaml`. Set the secret `GEMINI_API_KEY`.
+4. Copy the deployed backend's public `onrender.com` URL.
+5. Set `FRONTEND_URL` to the deployed Vercel origin (for example, `https://your-project.vercel.app`).
+
+The backend uses `gemini-2.5-flash-lite` for chat generation and `gemini-embedding-001` for 768-dimensional retrieval embeddings. The LLM model can be changed with `GEMINI_MODEL`.
+
+### Frontend — Vercel
+
+1. Import this repository into Vercel.
+2. Set the project Root Directory to `frontend`.
+3. Set `VITE_API_BASE_URL` to the Render backend URL, with no trailing slash.
+4. Deploy.
+
+### Important free-tier limitations
+
+- Render free web services spin down after 15 minutes without inbound traffic. The next request can take about a minute to wake the service.
+- Render free web services use an ephemeral filesystem. Uploaded resumes and FAISS indexes can be lost on restart, spin-down, or redeploy. Users may need to upload and index their resume again after the backend loses its local files.
+- Gemini free-tier content may be used to improve Google's products. Use only synthetic or anonymized resumes in this public demo; do not upload confidential or sensitive personal documents.
+
+See [Render free instance limitations](https://render.com/docs/free) and [Gemini API pricing and data-use notes](https://ai.google.dev/gemini-api/docs/pricing).
