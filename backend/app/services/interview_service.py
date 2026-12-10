@@ -8,15 +8,16 @@ from uuid import UUID
 import httpx
 
 from app.services.llm_service import call_gemini_chat, GEMINI_MODEL
+from app.services.storage_service import (
+    data_directory,
+    download_object,
+    storage_is_configured,
+)
 
 
 MODEL_NAME = GEMINI_MODEL
 
-DOCUMENTS_DIR = (
-    Path(__file__).resolve().parents[2]
-    / "data"
-    / "documents"
-)
+DOCUMENTS_DIR = data_directory() / "documents"
 
 TOKEN_PATTERN = re.compile(r"[a-z0-9]+(?:[+#]+)?", re.IGNORECASE)
 
@@ -86,14 +87,19 @@ async def generate_interview_questions(
         )
 
     # Read resume.
-    document_path = DOCUMENTS_DIR / f"{document_id}.txt"
-
-    if not document_path.exists():
-        raise FileNotFoundError("Resume document not found.")
-
-    resume_text = document_path.read_text(
-        encoding="utf-8"
-    ).strip()
+    if storage_is_configured():
+        resume_bytes = await download_object(
+            f"documents/{document_id}.txt",
+            missing_ok=True,
+        )
+        if resume_bytes is None:
+            raise FileNotFoundError("Resume document not found.")
+        resume_text = resume_bytes.decode("utf-8").strip()
+    else:
+        document_path = DOCUMENTS_DIR / f"{document_id}.txt"
+        if not document_path.exists():
+            raise FileNotFoundError("Resume document not found.")
+        resume_text = document_path.read_text(encoding="utf-8").strip()
 
     if not resume_text:
         raise ValueError("Resume contains no readable text.")
