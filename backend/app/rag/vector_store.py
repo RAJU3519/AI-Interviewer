@@ -14,7 +14,7 @@ class FAISSVectorStore:
     so inner product represents cosine similarity.
     """
 
-    def __init__(self, dimension: int = 384):
+    def __init__(self, dimension: int = 768):
         if dimension <= 0:
             raise ValueError("Dimension must be positive.")
 
