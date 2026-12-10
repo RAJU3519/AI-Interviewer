@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 from app.api.documents import router as documents_router
 from app.api.interviews import router as interviews_router
 from app.api.rag import router as rag_router
+from app.api.speech import router as speech_router
 from app.services.llm_service import GEMINI_MODEL, call_gemini_chat
 
 
@@ -19,6 +20,7 @@ app = FastAPI(
 
 app.include_router(interviews_router)
 app.include_router(rag_router)
+app.include_router(speech_router)
 app.include_router(documents_router)
 
 allowed_origins = [
