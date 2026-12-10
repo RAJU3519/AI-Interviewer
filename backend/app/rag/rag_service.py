@@ -170,7 +170,7 @@ Return only the required JSON object.
 
     if not isinstance(message, dict):
         raise RuntimeError(
-            f"Invalid Ollama response structure: {data!r}"
+            f"Invalid Gemini response structure: {data!r}"
         )
 
     raw_answer = message.get("content")
@@ -185,7 +185,7 @@ Return only the required JSON object.
 
     except json.JSONDecodeError as exc:
         raise RuntimeError(
-            f"Qwen returned invalid JSON: {raw_answer[:1000]!r}"
+            f"Gemini returned invalid JSON: {raw_answer[:1000]!r}"
         ) from exc
 
     if not isinstance(parsed, dict):
