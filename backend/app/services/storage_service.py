@@ -33,22 +33,28 @@ def data_directory() -> Path:
 
 def _storage_request_details(object_path: str) -> tuple[str, dict]:
     base_url = os.getenv("SUPABASE_URL", "").rstrip("/")
-    secret = os.getenv("SUPABASE_SERVICE_ROLE_KEY")
+    # Prefer the current Supabase secret key. The legacy service_role
+    # JWT is accepted as a compatibility fallback.
+    secret = (
+        os.getenv("SUPABASE_SECRET_KEY")
+        or os.getenv("SUPABASE_SERVICE_ROLE_KEY")
+    )
     bucket = os.getenv("SUPABASE_BUCKET", "interviewiq-documents")
 
     if not base_url or not secret:
         raise StorageServiceError(
             "Persistent storage is not configured. Set SUPABASE_URL "
-            "and SUPABASE_SERVICE_ROLE_KEY on the backend."
+            "and SUPABASE_SECRET_KEY on the backend."
         )
 
     encoded_bucket = quote(bucket, safe="")
     encoded_path = quote(object_path.lstrip("/"), safe="/")
     url = f"{base_url}/storage/v1/object/{encoded_bucket}/{encoded_path}"
-    headers = {
-        "apikey": secret,
-        "Authorization": f"Bearer {secret}",
-    }
+    # New sb_secret_* keys are opaque API keys, not JWTs: send them only
+    # in apikey. Legacy service_role values are JWTs and use both headers.
+    headers = {"apikey": secret}
+    if not secret.startswith("sb_"):
+        headers["Authorization"] = f"Bearer {secret}"
     return url, headers
 
 
