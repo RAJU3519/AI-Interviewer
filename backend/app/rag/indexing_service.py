@@ -5,13 +5,17 @@ from uuid import UUID
 from app.rag.chunking_service import chunk_text
 from app.rag.vector_store import FAISSVectorStore
 from app.services.embedding_service import generate_embeddings
+from app.services.storage_service import (
+    data_directory,
+    storage_is_configured,
+    sync_object_to_path,
+    upload_object,
+)
 
 
-BACKEND_DIR = Path(__file__).resolve().parents[2]
-
-DOCUMENTS_DIR = BACKEND_DIR / "data" / "documents"
-
-VECTOR_STORE_DIR = BACKEND_DIR / "data" / "vector_store"
+DATA_DIR = data_directory()
+DOCUMENTS_DIR = DATA_DIR / "documents"
+VECTOR_STORE_DIR = DATA_DIR / "vector_store"
 
 EMBEDDING_DIMENSION = 768
 EMBEDDING_BATCH_SIZE = 16
@@ -30,7 +34,15 @@ async def index_document(document_id: str) -> dict:
 
     document_path = DOCUMENTS_DIR / f"{document_id}.txt"
 
-    if not document_path.exists():
+    if storage_is_configured():
+        downloaded = await sync_object_to_path(
+            f"documents/{document_id}.txt",
+            document_path,
+            missing_ok=True,
+        )
+        if not downloaded:
+            raise FileNotFoundError("Document not found.")
+    elif not document_path.exists():
         raise FileNotFoundError("Document not found.")
 
     text = document_path.read_text(encoding="utf-8")
@@ -46,6 +58,14 @@ async def index_document(document_id: str) -> dict:
 
     index_path = VECTOR_STORE_DIR / "index.faiss"
     metadata_path = VECTOR_STORE_DIR / "metadata.json"
+
+    if storage_is_configured():
+        await sync_object_to_path(
+            "vector_store/index.faiss", index_path, missing_ok=True
+        )
+        await sync_object_to_path(
+            "vector_store/metadata.json", metadata_path, missing_ok=True
+        )
 
     if index_path.exists() != metadata_path.exists():
         raise RuntimeError("Vector store files are incomplete.")
@@ -96,6 +116,18 @@ async def index_document(document_id: str) -> dict:
     )
 
     store.save(VECTOR_STORE_DIR)
+
+    if storage_is_configured():
+        await upload_object(
+            "vector_store/index.faiss",
+            index_path.read_bytes(),
+            content_type="application/octet-stream",
+        )
+        await upload_object(
+            "vector_store/metadata.json",
+            metadata_path.read_bytes(),
+            content_type="application/json",
+        )
 
     return {
         "document_id": document_id,
