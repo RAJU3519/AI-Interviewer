@@ -1,17 +1,17 @@
 # InterviewIQ — AI-Powered Interview Preparation Platform
 
-InterviewIQ is an AI-powered interview preparation platform that analyzes a candidate's resume, retrieves relevant information using Retrieval-Augmented Generation (RAG), generates personalized technical interview questions, and evaluates candidate answers.
+InterviewIQ analyzes a candidate's resume, retrieves relevant information with Retrieval-Augmented Generation (RAG), generates personalized technical interview questions, and evaluates candidate answers.
 
 ## Features
 
-- **Resume upload and extraction:** Upload PDF and DOCX resumes.
-- **Document indexing:** Split extracted text into overlapping chunks and generate cloud embeddings.
-- **Hybrid RAG retrieval:** Combine FAISS semantic similarity with BM25 lexical scoring and reciprocal-rank fusion.
-- **Personalized interview generation:** Generate role- and difficulty-specific questions grounded in resume evidence.
-- **AI answer evaluation:** Score technical correctness, completeness, clarity, and relevance.
-- **Detailed feedback:** Return strengths, improvement suggestions, and a suggested answer.
-- **Resume question answering:** Ask questions about projects, skills, and experience with retrieved source chunks.
-- **Browser session persistence:** Keep interview progress in browser local storage.
+- PDF and DOCX resume upload and extraction.
+- Document chunking and cloud embedding generation.
+- Hybrid semantic and lexical retrieval using FAISS, BM25 and reciprocal-rank fusion.
+- Resume-grounded interview question generation with evidence quotations.
+- Answer evaluation with a structured 10-point rubric.
+- Detailed feedback, strengths, suggested improvements and sample answers.
+- Resume question answering with retrieved source chunks.
+- Browser-side interview session persistence.
 
 ## Technology Stack
 
@@ -19,88 +19,35 @@ InterviewIQ is an AI-powered interview preparation platform that analyzes a cand
 |---|---|
 | Frontend | React 19, Vite, JavaScript, CSS |
 | Backend | Python 3.12, FastAPI |
-| Chat / generation model | Gemini 3.5 Flash-Lite |
-| Embedding model | gemini-embedding-001 (768 dimensions) |
+| Chat model | Gemini 3.5 Flash-Lite |
+| Embeddings | gemini-embedding-001 (768 dimensions) |
 | Vector store | FAISS |
 | Lexical retrieval | BM25 + reciprocal-rank fusion |
-| Document processing | pypdf, python-docx |
-| HTTP client | httpx |
+| Persistent file storage | Supabase Storage |
+| Frontend/backend hosting | Vercel |
 
 ## Architecture
 
 ```text
-                      USER
+                      USERS
                         |
                         v
-                  React Frontend
+                 Vercel React site
                         |
                         v
-                  FastAPI Backend
+                Vercel FastAPI API
                         |
-          +-------------+---------------+
-          |             |               |
-          v             v               v
-     Documents     Interview API      RAG API
-          |             |               |
-          v             v               v
-    PDF / DOCX    Gemini 3.5       Gemini 3.5
-    extraction    Flash-Lite       Flash-Lite
-          |
-          v
-      Text chunks
-          |
-          v
-    Gemini Embeddings
-    (768 dimensions)
-          |
-          v
-         FAISS
-          |
-          v
-     Hybrid retrieval
-     (dense + BM25)
-          |
-          v
-    Retrieved context
-          |
-          +---------> Gemini answer
-```
-
-## Repository Structure
-
-```text
-AI-Interviewer/
-├── backend/
-│   ├── app/
-│   │   ├── api/
-│   │   │   ├── documents.py
-│   │   │   ├── rag.py
-│   │   │   └── interviews.py
-│   │   ├── rag/
-│   │   │   ├── chunking_service.py
-│   │   │   ├── indexing_service.py
-│   │   │   ├── retrieval_service.py
-│   │   │   ├── vector_store.py
-│   │   │   └── rag_service.py
-│   │   ├── services/
-│   │   │   ├── document_service.py
-│   │   │   ├── embedding_service.py
-│   │   │   ├── llm_service.py
-│   │   │   ├── interview_service.py
-│   │   │   └── evaluation_service.py
-│   │   └── main.py
-│   ├── data/
-│   │   ├── documents/
-│   │   └── vector_store/
-│   ├── tests/
-│   └── requirements.txt
-├── frontend/
-│   ├── src/
-│   ├── package.json
-│   ├── vite.config.js
-│   └── vercel.json
-├── render.yaml
-└── README.md
+          +-------------+--------------+
+          |             |              |
+          v             v              v
+    Gemini API    Gemini Embeddings  Supabase Storage
+    generation      (768-d vectors)  (resume text + FAISS)
+                        |
+                        v
+                      FAISS
+                        |
+                        v
+                 Hybrid retrieval
 ```
 
 ## Run Locally
@@ -110,21 +57,10 @@ AI-Interviewer/
 - Python 3.12
 - Node.js 20.19+ or 22.12+
 - npm
-- A Gemini API key from [Google AI Studio](https://aistudio.google.com/api-keys)
+- Gemini API key from [Google AI Studio](https://aistudio.google.com/api-keys)
+- Supabase project and a private Storage bucket
 
-### 1. Clone the repository
-
-```bash
-git clone https://github.com/RAJU3519/AI-Interviewer.git
-cd AI-Interviewer
-git checkout deploy/cloud-hosting
-```
-
-### 2. Configure the backend
-
-Create a Python virtual environment and install dependencies:
-
-**Windows PowerShell**
+### Backend
 
 ```powershell
 python -m venv .venv
@@ -133,34 +69,25 @@ pip install -r backend/requirements.txt
 $env:GEMINI_API_KEY="YOUR_GEMINI_API_KEY"
 $env:GEMINI_MODEL="gemini-3.5-flash-lite"
 $env:FRONTEND_URL="http://localhost:5173"
+$env:SUPABASE_URL="https://YOUR_PROJECT_REF.supabase.co"
+$env:SUPABASE_SECRET_KEY="YOUR_SUPABASE_SECRET_KEY"
+$env:SUPABASE_BUCKET="interviewiq-documents"
 python -m uvicorn app.main:app --reload --app-dir backend
 ```
 
-**macOS / Linux**
+The API runs at `http://localhost:8000`; its documentation is at `http://localhost:8000/docs`.
 
-```bash
-python -m venv .venv
-source .venv/bin/activate
-pip install -r backend/requirements.txt
-export GEMINI_API_KEY="YOUR_GEMINI_API_KEY"
-export GEMINI_MODEL="gemini-3.5-flash-lite"
-export FRONTEND_URL="http://localhost:5173"
-python -m uvicorn app.main:app --reload --app-dir backend
-```
+When Supabase environment variables are set, resume text and FAISS files are stored in the private Supabase Storage bucket. Without those variables, local development falls back to `backend/data`.
 
-The backend runs at `http://localhost:8000`. Interactive API docs are at `http://localhost:8000/docs`.
+### Frontend
 
-### 3. Configure and run the frontend
-
-In a second terminal:
-
-```bash
+```powershell
 cd frontend
 npm ci
 npm run dev
 ```
 
-The frontend runs at `http://localhost:5173`. During local development, Vite proxies `/api` requests to the local FastAPI server.
+The Vite server runs at `http://localhost:5173` and proxies `/api` to the local backend.
 
 ## API Endpoints
 
@@ -168,49 +95,60 @@ The frontend runs at `http://localhost:5173`. During local development, Vite pro
 |---|---|---|
 | GET | `/` | API status |
 | GET | `/health` | Health check |
-| POST | `/chat` | Gemini chat request |
+| POST | `/chat` | Gemini chat |
 | POST | `/documents/extract` | Upload and extract a resume |
-| POST | `/documents/{document_id}/index` | Generate embeddings and index a document |
+| POST | `/documents/{document_id}/index` | Generate embeddings and index the resume |
 | POST | `/rag/answer` | Answer a question using RAG |
 | POST | `/interviews/generate` | Generate personalized interview questions |
 | POST | `/interviews/evaluate` | Evaluate a candidate answer |
 
-## Deploy for Free
+## Deploy on Vercel
 
-The repository contains a Render Blueprint (`render.yaml`) for the FastAPI backend and a Vercel SPA rewrite config (`frontend/vercel.json`) for the React frontend.
+This is a two-project deployment from the same GitHub repository and branch, `deploy/cloud-hosting`.
 
-### Backend — Render
+### 1. Create a Supabase Storage bucket
 
-1. Create a Gemini API key in [Google AI Studio](https://aistudio.google.com/api-keys).
-2. In Render, select **New → Blueprint** and connect this GitHub repository.
-3. Select the `deploy/cloud-hosting` branch.
-4. Render reads `render.yaml`. Provide the `GEMINI_API_KEY` secret when prompted.
-5. After deployment, copy the public Render URL (for example, `https://interviewiq-api.onrender.com`).
+1. Create a Supabase Free project at [supabase.com](https://supabase.com/).
+2. Open **Storage** and create a **private** bucket named `interviewiq-documents`.
+3. Open **Project Settings → API Keys** and copy the Project URL and a server-side **Secret key** (`sb_secret_...`). Never place this key in frontend variables or commit it to Git.
+4. The free plan currently includes 1 GB of file storage. Free projects may pause after one week of inactivity.
 
-The blueprint sets `GEMINI_MODEL=gemini-3.5-flash-lite` and asks for `FRONTEND_URL`. You can set the exact Vercel origin after deploying the frontend.
+### 2. Deploy the FastAPI backend
 
-### Frontend — Vercel
+1. In Vercel, choose **Add New → Project** and import `RAJU3519/AI-Interviewer`.
+2. Select branch `deploy/cloud-hosting`.
+3. Set **Root Directory** to `backend`.
+4. Vercel detects the Python FastAPI entrypoint in `backend/index.py`; it uses `backend/requirements.txt`.
+5. Add these Production environment variables:
+   - `GEMINI_API_KEY`: the Google AI Studio key.
+   - `GEMINI_MODEL`: `gemini-3.5-flash-lite`.
+   - `SUPABASE_URL`: your Supabase project URL.
+   - `SUPABASE_SECRET_KEY`: your Supabase `sb_secret_...` key.
+   - `SUPABASE_BUCKET`: `interviewiq-documents`.
+   - `FRONTEND_URL`: add the Vercel frontend origin after the frontend is deployed.
+6. Deploy and copy the resulting backend `vercel.app` URL.
 
-1. Import the repository into Vercel.
-2. Select the `deploy/cloud-hosting` branch.
-3. Set **Root Directory** to `frontend`.
-4. Add `VITE_API_BASE_URL` with the Render backend URL (no trailing slash), for example `https://interviewiq-api.onrender.com`.
-5. Deploy the project.
+### 3. Deploy the React frontend
 
-After deploying the frontend, return to Render and set `FRONTEND_URL` to the Vercel site origin (for example `https://your-project.vercel.app`). Save the environment variable and redeploy the backend if Render does not redeploy automatically.
+1. Create a second Vercel project and import the same repository and branch.
+2. Set **Root Directory** to `frontend`.
+3. Add Production environment variable `VITE_API_BASE_URL` with the backend Vercel URL, without a trailing slash.
+4. Deploy and copy the frontend `vercel.app` URL.
+5. Return to the backend Vercel project and set `FRONTEND_URL` to the frontend origin. Redeploy the backend.
 
-### Free-tier limitations and privacy
+### Important operational notes
 
-- Render free web services spin down after 15 minutes without inbound traffic. The first request after idle can take about a minute to wake the service.
-- Render free web services have an ephemeral filesystem. Uploaded resumes and FAISS indexes can be lost when the service spins down, restarts, or redeploys. For this MVP, upload and index the resume again when that happens.
-- Gemini's free tier is intended for experimentation and may use submitted content to improve Google products. Do not upload confidential resumes or sensitive personal documents. Use synthetic or anonymized sample resumes for public demos.
-- Gemini API usage is subject to model availability, free-tier quota, and rate limits. Check your AI Studio usage dashboard if requests are throttled.
+- The backend uses the Vercel Python runtime and runs as a serverless function. Vercel's writable filesystem is temporary; this project uses `/tmp` as a cache and Supabase Storage as the persistent source for uploaded resume text and FAISS index files.
+- The app currently has no user authentication. Anyone who has the public frontend link can use the app and consume your Gemini quota. Do not expose your Gemini or Supabase secret keys in the frontend.
+- Add rate limiting and authentication before sharing widely. For a public demo, consider upload limits and abuse monitoring.
+- Supabase Free includes 1 GB file storage and 5 GB egress. Free projects can pause after a week of inactivity, so the first storage request may fail until the project is resumed.
+- Gemini Free-tier content may be used to improve Google products. Use synthetic or anonymized resumes rather than confidential personal documents.
 
-References: [Render free instance limits](https://render.com/docs/free), [Gemini API pricing and data use](https://ai.google.dev/gemini-api/docs/pricing), [Gemini embeddings](https://ai.google.dev/gemini-api/docs/embeddings).
+References: [Vercel FastAPI](https://vercel.com/docs/frameworks/backend/fastapi), [Vercel function filesystem](https://vercel.com/docs/functions/runtimes), [Supabase pricing](https://supabase.com/pricing), [Supabase secret keys](https://supabase.com/docs/guides/getting-started/api-keys).
 
 ## Privacy
 
-The backend stores extracted resume text and FAISS data on its local filesystem. The browser stores interview-session data in local storage, which is not encrypted. Avoid shared devices and use anonymized sample data for public demos.
+Uploaded resume text and FAISS index files are stored in a private Supabase Storage bucket. The Supabase secret key remains on the backend. Interview session data in the browser is stored in local storage and is not encrypted.
 
 ## License
 
