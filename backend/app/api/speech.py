@@ -154,7 +154,11 @@ async def synthesize_speech(request: SpeechRequest):
                 }],
             }],
         }],
-        "response_format": {"type": "audio"},
+        "response_format": {
+            "type": "audio",
+            "mime_type": "audio/l16",
+            "sample_rate": 24000,
+        },
         "generation_config": {
             "speech_config": [{"voice": "Kore"}],
         },
@@ -209,10 +213,12 @@ async def synthesize_speech(request: SpeechRequest):
         )
 
     try:
-        # Unary Gemini TTS Interactions return a complete WAV file.
-        wav_data = base64.b64decode(audio_data, validate=True)
-        if not wav_data.startswith(b"RIFF") or wav_data[8:12] != b"WAVE":
-            raise ValueError("Audio response was not a WAV file.")
+        # Gemini Interactions returns raw 16-bit little-endian PCM when
+        # response_format.mime_type is audio/l16. Wrap it for browser playback.
+        pcm_data = base64.b64decode(audio_data, validate=True)
+        if not pcm_data:
+            raise ValueError("Audio response was empty.")
+        wav_data = _audio_to_wav(pcm_data, sample_rate=24000)
     except ValueError as exc:
         raise HTTPException(
             status_code=502,
