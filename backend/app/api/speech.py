@@ -143,14 +143,23 @@ async def synthesize_speech(request: SpeechRequest):
     """Generate spoken question/feedback audio using Gemini TTS fallback."""
     request_body = {
         "model": TTS_MODEL,
-        "input": (
-            "Read the following text aloud in a clear, natural, supportive "
-            "professional interview-coach voice. Read only the supplied text.\n\n"
-            + request.text.strip()
-        ),
+        "input": [{
+            "type": "user_input",
+            "content": [{
+                "type": "text",
+                "text": request.text.strip(),
+                "annotations": [{
+                    "type": "speech_metadata",
+                    "style": "clear, natural, supportive professional interview-coach voice",
+                }],
+            }],
+        }],
         "response_format": {"type": "audio"},
-        "generation_config": {"speech_config": [{"voice": "Kore"}]},
+        "generation_config": {
+            "speech_config": [{"voice": "Kore"}],
+        },
     }
+
     try:
         async with httpx.AsyncClient(timeout=120.0) as client:
             response = await client.post(
@@ -179,13 +188,32 @@ async def synthesize_speech(request: SpeechRequest):
             detail="Could not reach the Gemini voice service.",
         ) from exc
 
-    audio_data = data.get("output_audio", {}).get("data")
+    # The REST Interactions API returns raw base64 audio in
+    # steps[].content[] where content.type == "audio".
+    audio_data = None
+    for step in data.get("steps", []):
+        if not isinstance(step, dict) or step.get("type") != "model_output":
+            continue
+        for item in step.get("content", []):
+            if isinstance(item, dict) and item.get("type") == "audio":
+                audio_data = item.get("data")
+                if audio_data:
+                    break
+        if audio_data:
+            break
+
     if not isinstance(audio_data, str) or not audio_data:
-        raise HTTPException(status_code=502, detail="Gemini did not return speech audio.")
+        raise HTTPException(
+            status_code=502,
+            detail="Gemini did not return speech audio.",
+        )
+
     try:
-        pcm_data = base64.b64decode(audio_data, validate=True)
-        wav_data = _audio_to_wav(pcm_data)
-    except (ValueError, wave.Error) as exc:
+        # Unary Gemini TTS Interactions return a complete WAV file.
+        wav_data = base64.b64decode(audio_data, validate=True)
+        if not wav_data.startswith(b"RIFF") or wav_data[8:12] != b"WAVE":
+            raise ValueError("Audio response was not a WAV file.")
+    except ValueError as exc:
         raise HTTPException(
             status_code=502,
             detail="Gemini returned audio in an unexpected format.",
