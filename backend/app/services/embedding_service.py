@@ -1,78 +1,90 @@
-
 import math
+import os
 
 import httpx
 
 
-OLLAMA_EMBED_URL = "http://localhost:11434/api/embed"
-EMBEDDING_MODEL = "all-minilm"
+EMBEDDING_MODEL = "gemini-embedding-001"
+EMBEDDING_DIMENSION = 768
+GEMINI_EMBED_URL = (
+    "https://generativelanguage.googleapis.com/v1beta/"
+    f"models/{EMBEDDING_MODEL}:batchEmbedContents"
+)
 
 
 class EmbeddingServiceError(RuntimeError):
-    """Raised when embedding generation fails."""
+    """Raised when cloud embedding generation fails."""
 
 
 async def generate_embeddings(
-    texts: list[str]
+    texts: list[str],
+    task_type: str = "RETRIEVAL_DOCUMENT",
 ) -> list[list[float]]:
     """
-    Generate vector embeddings for a batch of texts using Ollama.
+    Generate Gemini embeddings for document chunks or search queries.
 
-    Returns one numerical vector for each input text.
+    Use RETRIEVAL_DOCUMENT for indexed chunks and RETRIEVAL_QUERY for
+    user questions so the model can optimize each side of retrieval.
     """
-
     if not texts:
         raise ValueError("At least one text is required.")
 
     normalized_texts = []
-
     for text in texts:
         if not isinstance(text, str) or not text.strip():
             raise ValueError("All input texts must be non-empty strings.")
-
         normalized_texts.append(text.strip())
 
-    payload = {
-        "model": EMBEDDING_MODEL,
-        "input": normalized_texts
-    }
+    if task_type not in {"RETRIEVAL_DOCUMENT", "RETRIEVAL_QUERY"}:
+        raise ValueError("Unsupported embedding task type.")
+
+    api_key = os.getenv("GEMINI_API_KEY")
+    if not api_key:
+        raise EmbeddingServiceError(
+            "GEMINI_API_KEY is not configured on the backend."
+        )
+
+    requests = [
+        {
+            "model": f"models/{EMBEDDING_MODEL}",
+            "content": {"parts": [{"text": text}]},
+            "taskType": task_type,
+            "outputDimensionality": EMBEDDING_DIMENSION,
+        }
+        for text in normalized_texts
+    ]
 
     try:
         async with httpx.AsyncClient(timeout=120.0) as client:
             response = await client.post(
-                OLLAMA_EMBED_URL,
-                json=payload
+                GEMINI_EMBED_URL,
+                headers={"x-goog-api-key": api_key},
+                json={"requests": requests},
             )
-
             response.raise_for_status()
             data = response.json()
-
     except httpx.HTTPError as exc:
         raise EmbeddingServiceError(
-            f"Could not generate embeddings: {exc}"
+            f"Could not generate Gemini embeddings: {exc}"
         ) from exc
 
-    vectors = data.get("embeddings")
-
-    if not isinstance(vectors, list):
+    raw_embeddings = data.get("embeddings")
+    if not isinstance(raw_embeddings, list):
         raise EmbeddingServiceError(
-            "Invalid embedding response from Ollama."
+            "Invalid embedding response from Gemini."
         )
 
-    if len(vectors) != len(normalized_texts):
+    if len(raw_embeddings) != len(normalized_texts):
         raise EmbeddingServiceError(
-            "Number of embeddings does not match input texts."
+            "Embedding count does not match input text count."
         )
 
     results = []
-
-    expected_dimension = None
-
-    for vector in vectors:
-
-        if not isinstance(vector, list) or not vector:
+    for item in raw_embeddings:
+        vector = item.get("values") if isinstance(item, dict) else None
+        if not isinstance(vector, list) or len(vector) != EMBEDDING_DIMENSION:
             raise EmbeddingServiceError(
-                "Received an empty or invalid embedding."
+                f"Expected a {EMBEDDING_DIMENSION}-dimensional embedding."
             )
 
         try:
@@ -86,15 +98,6 @@ async def generate_embeddings(
             raise EmbeddingServiceError(
                 "Embedding contains invalid numerical values."
             )
-
-        if expected_dimension is None:
-            expected_dimension = len(values)
-
-        elif len(values) != expected_dimension:
-            raise EmbeddingServiceError(
-                "Embedding dimensions are inconsistent."
-            )
-
         results.append(values)
 
     return results
