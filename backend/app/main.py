@@ -1,7 +1,11 @@
 from app.api.interviews import router as interviews_router
 from app.api.rag import router as rag_router
 from app.api.documents import router as documents_router
+import os
+
 from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from app.services.llm_service import call_gemini_chat, GEMINI_MODEL
 from pydantic import BaseModel, Field
 from app.api.interviews import router as interviews_router
 import httpx
@@ -16,8 +20,20 @@ app.include_router(interviews_router)
 
 app.include_router(rag_router)
 app.include_router(documents_router)
-OLLAMA_URL = "http://localhost:11434/api/chat"
-MODEL_NAME = "qwen2.5:3b"
+
+allowed_origins = [
+    origin.strip()
+    for origin in os.getenv("FRONTEND_URL", "http://localhost:5173").split(",")
+    if origin.strip()
+]
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=allowed_origins,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+MODEL_NAME = GEMINI_MODEL
 
 
 class ChatRequest(BaseModel):
@@ -57,21 +73,14 @@ async def chat(request: ChatRequest):
     }
 
     try:
-        async with httpx.AsyncClient(timeout=120.0) as client:
-            response = await client.post(
-                OLLAMA_URL,
-                json=payload
-            )
-
-            response.raise_for_status()
-            data = response.json()
+        data = await call_gemini_chat(payload, timeout=120.0)
 
             answer = data.get("message", {}).get("content")
 
             if not answer:
                 raise HTTPException(
                     status_code=502,
-                    detail="Ollama returned an empty response"
+                    detail="Gemini returned an empty response"
                 )
 
             return {
@@ -82,7 +91,7 @@ async def chat(request: ChatRequest):
     except httpx.ConnectError:
         raise HTTPException(
             status_code=503,
-            detail="Cannot connect to Ollama. Check whether Ollama is running."
+            detail="Cannot connect to the Gemini API. Check backend network access and API configuration."
         )
 
     except httpx.TimeoutException:
@@ -94,6 +103,8 @@ async def chat(request: ChatRequest):
     except httpx.HTTPStatusError as exc:
         raise HTTPException(
             status_code=502,
-            detail=f"Ollama returned HTTP {exc.response.status_code}"
+            detail=f"Gemini returned HTTP {exc.response.status_code}"
         )
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
 
