@@ -275,7 +275,7 @@ This repository includes a Render Blueprint at `render.yaml` and a Vercel SPA re
 4. Copy the deployed backend's public `onrender.com` URL.
 5. Set `FRONTEND_URL` to the deployed Vercel origin (for example, `https://your-project.vercel.app`).
 
-The backend uses `gemini-2.5-flash-lite` for chat generation and `gemini-embedding-001` for 768-dimensional retrieval embeddings. The LLM model can be changed with `GEMINI_MODEL`.
+The backend uses `gemini-3.5-flash-lite` for chat generation and `gemini-embedding-001` for 768-dimensional retrieval embeddings. The LLM model can be changed with `GEMINI_MODEL`.
 
 ### Frontend — Vercel
 
