@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import "./App.css";
 
+// Keep the backend origin configurable for the Vercel production deployment.
 const API = (import.meta.env.VITE_API_BASE_URL || "/api").replace(/\/$/, "");
 const STORAGE_KEY = "interviewiq_session_v1";
 
