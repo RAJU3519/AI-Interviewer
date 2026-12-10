@@ -13,7 +13,7 @@ DOCUMENTS_DIR = BACKEND_DIR / "data" / "documents"
 
 VECTOR_STORE_DIR = BACKEND_DIR / "data" / "vector_store"
 
-EMBEDDING_DIMENSION = 384
+EMBEDDING_DIMENSION = 768
 EMBEDDING_BATCH_SIZE = 16
 
 
@@ -73,7 +73,7 @@ async def index_document(document_id: str) -> dict:
 
         batch = chunks[start:start + EMBEDDING_BATCH_SIZE]
 
-        batch_embeddings = await generate_embeddings(batch)
+        batch_embeddings = await generate_embeddings(batch, task_type="RETRIEVAL_DOCUMENT")
 
         embeddings.extend(batch_embeddings)
 
