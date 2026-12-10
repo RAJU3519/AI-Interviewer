@@ -1,5 +1,6 @@
 
 import { useEffect, useState } from "react";
+import VoiceAssistant from "./VoiceAssistant.jsx";
 import "./App.css";
 
 // Keep the backend origin configurable for the Vercel production deployment.
@@ -381,8 +382,8 @@ function App() {
           <div className="local-status">
             <span className="status-dot" />
             <div>
-              <strong>Local AI engine</strong>
-              <small>Qwen 2.5 · Ollama</small>
+              <strong>Cloud AI engine</strong>
+              <small>Gemini · RAG + FAISS</small>
             </div>
           </div>
           <div className="sidebar-footer">Built with FastAPI + React</div>
@@ -395,7 +396,7 @@ function App() {
             Workspace <span>/</span> Interview preparation
           </div>
           <div className="topbar-right">
-            <span className="topbar-tag">LOCAL MVP</span>
+            <span className="topbar-tag">CLOUD AI</span>
             <div className="avatar">AI</div>
           </div>
         </header>
@@ -647,6 +648,15 @@ function App() {
                 <h2 className="interview-question">
                   {selectedQuestion.question}
                 </h2>
+
+                <VoiceAssistant
+                  key={selectedIndex}
+                  questionText={selectedQuestion.question}
+                  feedbackText={evaluation?.feedback || ""}
+                  answer={answer}
+                  onAnswerChange={setAnswer}
+                  disabled={busy}
+                />
 
                 {selectedQuestion.project && (
                   <div className="project-context">
