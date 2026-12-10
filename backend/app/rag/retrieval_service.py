@@ -8,6 +8,10 @@ from pathlib import Path
 from app.rag.vector_store import FAISSVectorStore
 from app.rag.indexing_service import VECTOR_STORE_DIR
 from app.services.embedding_service import generate_embeddings
+from app.services.storage_service import (
+    storage_is_configured,
+    sync_object_to_path,
+)
 
 
 TOKEN_PATTERN = re.compile(
@@ -131,6 +135,14 @@ async def retrieve_relevant_chunks(
 
     index_path = Path(VECTOR_STORE_DIR) / "index.faiss"
     metadata_path = Path(VECTOR_STORE_DIR) / "metadata.json"
+
+    if storage_is_configured():
+        await sync_object_to_path(
+            "vector_store/index.faiss", index_path, missing_ok=True
+        )
+        await sync_object_to_path(
+            "vector_store/metadata.json", metadata_path, missing_ok=True
+        )
 
     if not index_path.exists() or not metadata_path.exists():
         raise FileNotFoundError("Vector store not found.")
